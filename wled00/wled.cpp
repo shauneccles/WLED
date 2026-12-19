@@ -396,8 +396,10 @@ void WLED::setup()
   #ifdef WLED_BOOTUPDELAY
   delay(WLED_BOOTUPDELAY); // delay to let voltage stabilize, helps with boot issues on some setups
   #endif
-  #if defined(WLED_SERIAL_RX_BUFFER_SIZE) && !ARDUINO_USB_CDC_ON_BOOT
-  Serial.setRxBufferSize(WLED_SERIAL_RX_BUFFER_SIZE); // optional larger RX buffer for Adalight; ESP32 needs this before Serial.begin()
+  #if defined(WLED_SERIAL_RX_BUFFER_SIZE) && (!ARDUINO_USB_CDC_ON_BOOT || (defined(ARDUINO_USB_MODE) && ARDUINO_USB_MODE))
+  // optional larger RX buffer for Adalight; ESP32 needs this before Serial.begin(). Also applies to the USB Serial/JTAG port
+  // (HWCDC, e.g. ESP32-S3/C3 with USB CDC on boot), whose RX queue is 256 bytes by default and drops whatever doesn't fit.
+  Serial.setRxBufferSize(WLED_SERIAL_RX_BUFFER_SIZE);
   #endif
   Serial.begin(115200);
   #if !ARDUINO_USB_CDC_ON_BOOT
