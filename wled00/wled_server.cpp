@@ -1,4 +1,7 @@
 #include "wled.h"
+#ifdef WLED_T6089
+#include "t6089.h" // test harness for #6089
+#endif
 
 #ifndef WLED_DISABLE_OTA
   #include "ota_update.h"  
@@ -622,6 +625,9 @@ void initServer()
   });
 #endif
 
+#ifdef WLED_T6089
+  t6089_initServer();
+#endif
   server.on(F("/teapot"), HTTP_GET, [](AsyncWebServerRequest *request){
     serveMessage(request, 418, F("418. I'm a teapot."), F("(Tangible Embedded Advanced Project Of Twinkling)"), 254);
   });

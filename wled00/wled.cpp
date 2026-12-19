@@ -1,5 +1,8 @@
 #define WLED_DEFINE_GLOBAL_VARS //only in one source file, wled.cpp!
 #include "wled.h"
+#ifdef WLED_T6089
+#include "t6089.h" // test harness for #6089
+#endif
 #include "wled_ethernet.h"
 #ifdef ARDUINO_ARCH_ESP32
 #include "esp_efuse.h"
@@ -82,7 +85,16 @@ void WLED::loop()
   #endif
   handleConnection();
   #ifdef WLED_ENABLE_ADALIGHT
+  #ifdef WLED_T6089
+  { // test harness for #6089: times each handleSerial() call from outside
+    if (t6089_reconfigPending) t6089_applyReconfig();
+    int a0 = Serial.available(); uint32_t t0 = micros(); t6089_noteEntry(t0, a0);
+    handleSerial();
+    t6089_noteExit(t0, micros(), a0 > 0 ? (uint32_t)a0 : 0);
+  }
+  #else
   handleSerial();
+  #endif
   #endif
   handleImprovWifiScan();
   handleNotifications();

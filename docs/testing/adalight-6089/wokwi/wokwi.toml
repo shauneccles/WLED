@@ -1,0 +1,6 @@
+# Wokwi ESP32-S3 with USB Serial/JTAG (HWCDC). Make flash.bin first: see ../README.md
+[wokwi]
+version = 1
+firmware = 'flash.bin'
+elf = 'firmware.elf'
+rfc2217ServerPort = 4000

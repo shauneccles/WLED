@@ -752,7 +752,9 @@ static_assert(WLED_MAX_BUSSES <= 32, "WLED_MAX_BUSSES exceeds hard limit");
   #endif
 #endif
 #define DEFAULT_LED_TYPE TYPE_WS2812_RGB
+#ifndef DEFAULT_LED_COUNT // test branch only: overridable so the #6089 Wokwi envs boot with 256 LEDs
 #define DEFAULT_LED_COUNT 30
+#endif
 
 #define INTERFACE_UPDATE_COOLDOWN 1000 // time in ms to wait between websockets, alexa, and MQTT updates
 
