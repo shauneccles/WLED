@@ -47,7 +47,7 @@ python adalight_host_test.py /dev/ttyACM0 --leds 256 --cdc          # USB CDC: n
 python adalight_host_test.py COM5 --leds 256 --baud 921600          # USB-serial chip: switches WLED to 921600
 ```
 
-Set the LED count in WLED first; the script reads every LED back with `l`. It runs single frames, two frames back to back, and a 60 fps stream, each sent in one write at full speed. `--pace 64:2` sends the frames in 64-byte pieces 2 ms apart, to separate parser errors from overruns. `--time-scale 5` stretches every wait for slow links or a simulator.
+Set the LED count in WLED first; the script reads every LED back with `l`. It runs single frames, two frames back to back, and a 30-frame stream (`--fps`, default 60), each frame sent in one write at full speed. `--tests` picks which of them run. `--pace 64:2` sends the frames in 64-byte pieces 2 ms apart, to separate parser errors from overruns. `--time-scale 5` stretches every wait for slow links or a simulator.
 
 The output reads like this:
 
@@ -63,7 +63,32 @@ Wokwi emulates the S3's USB Serial/JTAG port, which is WLED's `HWCDC` `Serial` o
 pio run -e esp32s3_6089_wokwi
 cd docs/testing/adalight-6089/wokwi && ./make_flash.sh esp32s3_6089_wokwi     # needs esptool
 WOKWI_CLI_TOKEN=... wokwi-cli . --timeout 300000 &                             # serial on rfc2217://localhost:4000
-sleep 30; python ../adalight_host_test.py rfc2217://localhost:4000 --leds 256 --cdc --time-scale 5
+sleep 30; python ../adalight_host_test.py rfc2217://localhost:4000 --leds 256 --cdc --time-scale 5 --fps 20
 ```
 
-The simulator runs at about a third of real time, and its USB delivers bytes faster than a real bus. Treat a Wokwi result as a functional check of the parser and the RX queue, not as a measurement of real-world loss.
+The simulator ran at about 0.28× real time here (WLED uptime against the wall clock), so `--fps 20` is roughly 70 fps of simulated time. Add `-D WLED_SERIAL_RX_BUFFER_SIZE=4096` to the env to try a larger `HWCDC` queue. Wokwi doesn't document how fast its USB hands bytes to the chip, so treat a Wokwi result as a functional check of the parser and the RX queue, not as a measurement of real-world loss.
+
+## Results so far (2026-12-19)
+
+Wokwi ESP32-S3 with USB CDC, 256 LEDs, `--time-scale 5 --fps 20`. Frames intact out of those sent:
+
+| `HWCDC` RX queue | parser | single frames | 2 back to back | 30-frame stream |
+|---|---|---|---|---|
+| 256 B (default) | stock | 0/6 | 0/3 | 0/3 |
+| 256 B (default) | block reads | 2/6 | 0/3 | 0/3 |
+| 1 KB | stock / block reads | 6/6 / 6/6 | 3/3 / 3/3 | 0/3 / 0/3 |
+| 2 KB | stock / block reads | 6/6 / 6/6 | 3/3 / 3/3 | 0/9 / 0/9 |
+| 4 KB | stock | 6/6 | 3/3 | 0/9 |
+| 4 KB | block reads | 6/6 | 3/3 | 9/9 |
+
+The stream counts include trials whose readback failed after the parser lost sync. Each time it lost sync, WLED printed `Baud is now …` (90–280 times per run): it had read pixel bytes as baud-rate commands. The 4 KB + block reads runs printed it 0 times.
+
+Classic ESP32 on WLED 16.0.1 (on-device loopback, 16 frames per cell, default 256 B RX buffer):
+
+| | stock | block reads |
+|---|---|---|
+| 921600 | 8/16 | 16/16 |
+| 1.5M | 4/16 | 15/16 |
+| 921600 + /json/info polling | 9/16 | 16/16 |
+| 1.5M + /json/info polling | 8/16 | 10/16 |
+| longest single `handleSerial()` call | 150–205 ms | 1.0–1.5 ms (one 75 ms at 1.5M under HTTP) |

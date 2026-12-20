@@ -42,7 +42,7 @@ class Link:
             self.p.reset_input_buffer(); self.p.write(b"l")
             try:
                 px = json.loads(self.p.readline())
-                if len(px) == self.leds:
+                if isinstance(px, list) and len(px) == self.leds:
                     return px
             except ValueError:
                 pass
@@ -82,6 +82,7 @@ def main():
     ap.add_argument("--cdc", action="store_true", help="USB-CDC board: don't switch WLED's baud rate")
     ap.add_argument("--reps", type=int, default=4)
     ap.add_argument("--sizes", default="128,192,208,256")
+    ap.add_argument("--fps", type=int, default=60, help="frame rate of the stream test")
     ap.add_argument("--tests", default="single,back-to-back,stream", help="which tests to run")
     ap.add_argument("--pace", help="send test frames as CHUNK bytes every GAP_MS ms, e.g. 64:2 (default: one write)")
     ap.add_argument("--time-scale", type=float, default=1.0, help="stretch all waits, e.g. 5 for a simulator")
@@ -108,7 +109,7 @@ def main():
     if not v.startswith(b"WLED"):
         sys.exit("WLED didn't answer 'v'")
 
-    tests = [("single", n, 1, 0) for n in sizes] + [("back-to-back x2", max(sizes), 2, 0), ("stream 60 fps x30", max(sizes), 30, 60)]
+    tests = [("single", n, 1, 0) for n in sizes] + [("back-to-back x2", max(sizes), 2, 0), (f"stream {a.fps} fps x30", max(sizes), 30, a.fps)]
     tests = [t for t in tests if t[0].split()[0] in a.tests.split(",")]
     for name, n, frames, fps in tests:
         res = [link.trial(n, 7 + 11 * r, frames, fps) for r in range(a.reps)]
